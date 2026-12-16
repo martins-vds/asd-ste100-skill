@@ -1,0 +1,8 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "asd-ste100",
+  "version": "1.0.1",
+  "description": "Check and rewrite technical English against ASD-STE100 Issue 9.",
+  "repository": "https://github.com/martins-vds/asd-ste100-skill",
+  "license": "MIT"
+}

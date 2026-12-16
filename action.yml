@@ -1,0 +1,12 @@
+name: ASD-STE100 gate
+description: Check explicitly configured documents with the strict Issue 9 checker.
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v6
+    - name: Install checker
+      shell: bash
+      run: uv sync --frozen --python 3.12 --extra model --project "$GITHUB_ACTION_PATH/skills/asd-ste100"
+    - name: Check configured documents
+      shell: bash
+      run: python3 "$GITHUB_ACTION_PATH/skills/asd-ste100/scripts/agent-gate.py" --ci --root "$GITHUB_WORKSPACE"

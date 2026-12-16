@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "hooks": {
+    "agentStop": [
+      {
+        "type": "command",
+        "bash": "python3 \"${PLUGIN_ROOT}/skills/asd-ste100/scripts/agent-gate.py\" --hook",
+        "powershell": "python \"${PLUGIN_ROOT}/skills/asd-ste100/scripts/agent-gate.py\" --hook",
+        "timeoutSec": 300
+      }
+    ]
+  }
+}

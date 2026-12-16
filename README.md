@@ -23,6 +23,66 @@ uv run --no-sync ste100 doctor --json
 
 Initial setup downloads packages and `en_core_web_sm` 3.8.0. Checking and dictionary lookup do not use the network. The lockfile pins transitive packages; `--no-sync` avoids modifying the installed environment during a check. The CLI also works independently of an agent.
 
+## Agent plugins and CI gate
+
+The repository is also an agent plugin for Claude Code and the Copilot harness
+in VS Code. In Claude Code, add the marketplace
+`martins-vds/asd-ste100-skill` and install `asd-ste100@asd-ste100-skill`.
+In VS Code, enable agent plugins and install the repository from source via
+**Chat: Install Plugin from Source**. Restart the session and verify that the
+`asd-ste100` skill and its hook are loaded. VS Code agent plugins and hooks
+are subject to client support, workspace trust, and enterprise policy.
+
+Run the setup commands above in the **installed plugin's**
+`skills/asd-ste100/` directory, on the host where the agent runs. The hook
+requires Python 3, Git, and `uv` on PATH. It does not install dependencies or
+download the model during a check.
+
+Hooks are opt-in per workspace. Create `.ste100.json` at the Git repository
+root, listing exact workspace-relative file paths and their text types:
+
+```json
+{
+  "files": [
+    {
+      "path": "docs/procedure.md",
+      "text_type": "procedural",
+      "review": "docs/procedure-review.json"
+    }
+  ]
+}
+```
+
+Each entry requires `path` and `text_type` (`procedural`, `descriptive`, or
+`mixed`). Optional `review`, `original`, `config`, and `glossary` paths map to
+the corresponding `ste100 check` options and must also be inside the workspace.
+Mixed text requires a section configuration. A review is bound to the exact
+document and inputs; changes require a new review. Missing files, invalid
+configuration, violations, prerequisites, and incomplete reviews all fail the
+gate. See the [review protocol](skills/asd-ste100/references/review.md) for
+generating and completing review evidence.
+
+On an agent stop, the hook checks every configured file, even if it was not
+edited in that turn. It asks the agent to continue once when checks fail, then
+allows the next stop to avoid a loop, so the agent can report blockers requiring
+human input. It does not inspect arbitrary chat replies, intercept every file
+write, or guarantee that an agent uses the skill. Disabled hooks, host policy,
+errors, and timeouts can also prevent enforcement. Claude's hook uses
+`python3`; on Windows, provide that command on PATH. No configuration means
+the plugin hook does nothing.
+
+For an independent CI gate, commit the configuration and add this step after
+`actions/checkout` in a GitHub Actions job:
+
+```yaml
+- uses: martins-vds/asd-ste100-skill@master
+```
+
+Pin the action to a reviewed commit SHA for reproducibility. The action installs
+the locked checker and fails if configuration is absent or any check is
+non-passing. It checks the configured files, not generated chat responses.
+CI still cannot establish factual accuracy or replace contextual review.
+
 ## Dictionary and domain terminology
 
 Issue 9 declares **875 approved words** and **1,274 nonapproved words** with suggested alternatives. Entries restrict senses, grammatical roles, and permitted forms; an ordinary word list is insufficient. Some entries have multiple approved senses or roles. Technical nouns and verbs require their own eligibility review.
