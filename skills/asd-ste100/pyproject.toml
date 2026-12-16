@@ -1,0 +1,54 @@
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "asd-ste100-skill"
+version = "1.0.0"
+description = "Local ASD-STE100 Issue 9 authoring checks with explicit contextual review"
+requires-python = ">=3.12,<3.14"
+license = "MIT"
+dependencies = [
+  "click==8.3.1",
+  "markdown-it-py==3.0.0",
+  "spacy==3.8.11",
+]
+
+[project.optional-dependencies]
+model = [
+  "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
+]
+import = ["pdfplumber==0.11.9"]
+dev = ["pytest==9.0.2", "pyyaml==6.0.3"]
+quality = [
+    "coverage>=7,<8",
+    "mutmut>=3,<4",
+    "pytest-cov>=7.1.0",
+    "pytest-crap>=0.3.0",
+    "radon>=6,<7",
+    "ruff>=0.14,<1",
+]
+
+[project.scripts]
+ste100 = "ste100.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ste100"]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q -m 'not official and not extracted'"
+markers = [
+  "official: requires the complete verified official dataset; fails if absent",
+  "extracted: whole-source engineering tests requiring private PDF and extracted draft paths; not manual approval",
+]
+
+[tool.mutmut]
+source_paths = ["src/ste100/", "scripts/"]
+also_copy = ["SKILL.md", "references/", "examples/", "evaluations/", "data/"]
+pytest_add_cli_args_test_selection = ["tests/"]
+pytest_add_cli_args = ["-o", "tmp_path_retention_policy=failed"]
+on_dependency_change = "rerun"

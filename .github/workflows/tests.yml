@@ -1,0 +1,44 @@
+name: Strict checker tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: skills/asd-ste100
+
+jobs:
+  synthetic:
+    name: Synthetic engineering tests, not official conformity
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          working-directory: skills/asd-ste100
+      - run: uv sync --frozen --python '${{ matrix.python }}' --extra model --extra import --extra dev
+      - run: uv run --no-sync pytest
+      - run: uv run --no-sync pytest tests/test_evaluation.py -s
+      - run: uv build
+
+  official:
+    name: Official dictionary distribution gate
+    runs-on: ubuntu-latest
+    env:
+      STE100_DICTIONARY: data/issue9/dictionary.json
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          working-directory: skills/asd-ste100
+      - run: uv sync --frozen --python 3.12 --extra model --extra dev
+      - run: uv run --no-sync ste100 dictionary validate --for-distribution --json
+      - run: uv run --no-sync pytest -m official
