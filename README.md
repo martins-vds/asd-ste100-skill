@@ -1,102 +1,175 @@
-# ASD-STE100 Skill — Simplified Technical English for Agent Output
+# ASD-STE100 Issue 9 skill
 
-A Claude Code skill that rewrites dense, ambiguous English into [ASD-STE100 Simplified Technical English](https://www.asd-ste100.org/) (STE) — the controlled-language standard the aerospace and defense industry built so aircraft maintenance instructions cannot be misread.
+A strict technical-English authoring skill with a local dictionary interface, Markdown-aware analysis, English NLP, and recorded contextual review. Covers all **53 writing rules and eight general recommendations** through automatic checks or explicit review paths.
 
-This skill repurposes that same discipline for a different reader: an **AI agent** parsing another agent's output, a tool description, an error message, or an inter-agent instruction, with no human in the loop to resolve ambiguity.
+**The Issue 9 dictionary is bundled** in [`skills/asd-ste100/data/issue9/`](skills/asd-ste100/data/issue9/) with ASD's written redistribution permission. ASD material keeps its own [notice](skills/asd-ste100/data/issue9/NOTICE.md) and is not covered by the MIT license. The bundled entries were bulk-accepted from the automated extraction on maintainer instruction. They were not compared entry by entry against the PDF. Report defects as GitHub issues. This tool is not an ASD certification system.
 
-## Why STE, and Why for Agents
+## Install
 
-STE exists because a misread instruction on an aircraft can kill people, and the intended readers were often not native English speakers with no author to call for clarification. The standard's fix: one meaning per word, active voice, simple tenses, one instruction per sentence, short sentences, no dropped words.
+Install the skill with the [`skills` CLI](https://github.com/vercel-labs/skills) (Node.js 22.20 or later):
 
-An LLM agent parsing another agent's output is in a strikingly similar position — no back-channel, no way to ask "did you mean X or Y?" The same rules that keep a mechanic from misreading a torque spec keep a downstream agent from misreading a tool description or an inter-agent message.
+```bash
+npx skills add martins-vds/asd-ste100-skill --skill asd-ste100
+```
 
-## Before / After
+Add `-g` to install for all projects, or `-a <agent>` to select a coding agent. The skill lives in [`skills/asd-ste100/`](skills/asd-ste100/). It contains Python tools and must retain `src/`, `scripts/`, `pyproject.toml`, `uv.lock`, and its references.
 
-| Before | After |
+Use Python 3.12 or 3.13 and [uv](https://docs.astral.sh/uv/). Python 3.14 is not a supported environment for this pinned NLP stack. Run setup in the installed skill directory (or `skills/asd-ste100/` in a clone):
+
+```bash
+uv sync --frozen --python 3.12 --extra model
+uv run --no-sync ste100 doctor --json
+```
+
+Initial setup downloads packages and `en_core_web_sm` 3.8.0. Checking and dictionary lookup do not use the network. The lockfile pins transitive packages; `--no-sync` avoids modifying the installed environment during a check. The CLI also works independently of an agent.
+
+## Dictionary and domain terminology
+
+Issue 9 declares **875 approved words** and **1,274 nonapproved words** with suggested alternatives. Entries restrict senses, grammatical roles, and permitted forms; an ordinary word list is insufficient. Some entries have multiple approved senses or roles. Technical nouns and verbs require their own eligibility review.
+
+The bundled data has 878 approved and 1,318 nonapproved headword/part-of-speech entries. The standard does not define how it counts words, so the manifest records this difference from the declared totals instead of merging or padding entries. See [dictionary preparation and schema](skills/asd-ste100/references/dictionary.md) for extraction, verification, lookup, and the distribution gate. Do not commit the PDF or intermediate extraction files. MIT licensing of this code does not license ASD material.
+
+The importer supports `extract`, geometry-based `prepare` (including wrapped
+headers and explicit mirrored-page boundaries), and `build` from an attributed
+page/entry review packet. Build rejects stale source evidence and incomplete
+inventories, produces local-only data unless `--distribution authorized` is given, and runs the checker's provenance validator.
+It does not automatically mark PDF text verified.
+
+`fields` extracts all entry columns into queryable forms, senses, restrictions,
+notes, alternatives and example drafts plus a full-field review CSV. `audit`
+tests every draft against retained source evidence; `inspect` consults drafts
+without claiming approval. See [full-field extraction and testing](skills/asd-ste100/references/dictionary.md#full-field-extraction-and-automated-testing).
+Automated extraction completion is separate from your manual source comparison
+and subsequent official-data acceptance.
+
+```bash
+uv run --no-sync ste100 dictionary lookup panel "a phrase" --json
+uv run --no-sync ste100 dictionary search pressure --limit 10 --json
+uv run --no-sync ste100 dictionary validate --json
+uv run --no-sync ste100 glossary validate /path/to/glossary.json --json
+```
+
+Dictionary commands accept `--dictionary` and `--manifest`. Without them, the bundled dictionary is used from any working directory. Alternatively set `STE100_DICTIONARY` to an absolute path; the default manifest is its sibling `manifest.json`. Technical glossaries are [governed domain terms](skills/asd-ste100/references/terminology.md), not arbitrary ignore lists.
+
+## Check and review
+
+```bash
+uv run --no-sync ste100 check /path/to/procedure.md --text-type procedural --json
+printf 'A short description.\n' | uv run --no-sync ste100 check --text-type descriptive --json
+uv run --no-sync ste100 rules --json
+```
+
+Provide `--text-type procedural`, `descriptive`, or `mixed`. Mixed documents need explicit section ranges. Markdown tables, lists, headings, blockquotes, and wrapped sentences retain source offsets. Code exclusions are reported and require scope review; unsupported relevant syntax cannot yield a passing result.
+
+Automatic checks cannot establish restricted word senses, unknown actors, hazard levels, domain approval, or preservation of meaning. Generate a review template, inspect all tasks, then submit attributed evidence:
+
+```bash
+uv run --no-sync ste100 check /path/to/candidate.md --text-type procedural \
+  --original /path/to/original.md --review-template /path/to/new-review.json --json
+# Complete the template after reviewing the evidence. Never bulk-approve it.
+uv run --no-sync ste100 check /path/to/candidate.md --text-type procedural \
+  --original /path/to/original.md --review /path/to/new-review.json --json
+```
+
+A template is created exclusively, never overwritten. Reviews bind the exact text, original, configuration, dictionary/manifest, glossary, model metadata, engine version, and rule inventory. Edits invalidate previous evidence. Reviews do not remove confirmed automatic violations or setup failures. See [review protocol and JSON configuration](skills/asd-ste100/references/review.md).
+
+| Exit | Meaning |
 |---|---|
-| "This tool will attempt to synchronize state across the various backends that have been configured, and if a conflict is detected it may resolve it automatically depending on the strategy that has been set, or otherwise it will surface the conflict for manual review." | "The tool tries to synchronize state across the configured backends. If it finds a conflict, it reads the configured strategy. If the strategy allows automatic resolution, the tool may resolve the conflict without a user. If the tool does not resolve the conflict, it reports the conflict for manual review." |
-| "An error may have occurred while processing your request due to a possible mismatch in the expected data format, which could be caused by an outdated client version." | "Your request may have failed. The cause may be a data format that does not match what the server expects. An outdated client can cause this mismatch. Check your client version." |
+| 0 | All configured automatic checks and recorded contextual decisions are complete; **not independent certification** |
+| 1 | Confirmed violations remain |
+| 2 | Review/coverage is incomplete, or CLI usage is invalid |
+| 3 | Missing or invalid prerequisite/input |
+| 4 | Dictionary lookup/search found no entry |
 
-More examples, including illustrations of the official STE rules themselves, in [`examples/before-after.md`](examples/before-after.md).
+Prerequisite failures take precedence over violation and review states; partial findings are still reported.
 
-## What This Skill Does
+## Rules and migration
 
-1. Picks a mode. **Strict** covers procedures, error messages, and tool descriptions. **STE-flavored** covers READMEs, PR descriptions, and explanatory prose. STE-flavored keeps the sentence discipline but not the fixed-vocabulary lockdown.
-2. Reads the input English text for meaning.
-3. Flags every rule violation sentence-by-sentence: ambiguous word choice, present-perfect/complex tense, passive voice with an unclear actor, multi-instruction sentences, oversized noun clusters, dropped words, sentences over length, phrasal verbs, nominalized actions, semicolons, hedge stacks, and marketing adjectives.
-4. Rewrites each flagged sentence — without dropping any fact, condition, or scope qualifier from the original. If a shorter phrasing would lose required precision, it keeps the longer phrasing and flags the trade-off instead of silently simplifying.
-5. Outputs the rewritten text on its own — no preamble, no mode announcement, no change summary — plus a one-line `Kept as-is:` note when it deliberately left something unsimplified.
+[Rule coverage](skills/asd-ste100/references/writing-rules.md) documents every numbered rule, all eight recommendations, and review boundaries. [Examples](skills/asd-ste100/examples/before-after.md) use original text, not reproduced standard examples.
 
-Ask for the reasoning ("show the diff", "which rules did it break") and it outputs a before/after table naming each rule instead.
+Version 1 replaces the earlier STE-inspired behavior:
 
-The structural rules it checks are mechanical — you can point at the word or punctuation mark that breaks each one. The rules that depend on ASD's dictionary are flagged as advisory rather than enforced, and the rules that need taste are left to you.
+- No STE-flavored mode, dictionary-free compliance, or protected modal-perfect exception. Preserve uncertainty through a conforming reconstruction or report a conflict.
+- Proper procedural/descriptive limits, STE-specific counting units, and contextual exceptions.
+- No blanket synonym or marketing-word ban. Check the actual dictionary sense and technical meaning.
+- `scripts/ste-lint.py` forwards to strict `check` and requires `--text-type`. `--baseline`, `--disable`, and `--selftest` are removed. JSON output and exit meanings have changed; migrate consumers to schema version 1.
 
-The linter checks structural patterns only. It does not compare an original text with a rewrite, verify that requirement strength stayed the same, or prove that the rewrite preserved meaning. A zero-violation result means that the configured structural checks found no problems.
+Unknown words, statistical grammar analyses, and technical-term eligibility are surfaced rather than silently approved. The checker does **not** prove factual correctness or guarantee preservation of meaning.
 
-The deterministic linter checks semicolons, a short list of soft phrasal verbs (spin up, reach out, dive into, kick off, circle back, touch base), nominalizations, marketing adjectives, passive voice, present-perfect forms (including irregular participles such as "has run"), long sentences, synonym rotation, and dangling conjunctions in supported list items. It does not check noun-cluster length (that needs part-of-speech tagging) and it does not know phrasal verbs outside its list, so "take off the panel" passes. It never flags hedges or modality.
+## Development and validation
 
-The repo's own prose does not lint clean: the rule tables quote the patterns they forbid, and some sentences run long. Lint it with `python scripts/ste-lint.py --baseline 41 SKILL.md` and read the findings as examples, not defects.
-
-The dangling-conjunction rule checks list markers at the start of a line with zero to three leading spaces and ASCII spaces after the marker. It supports unordered markers `-`, `*`, and `+`, and ordered numeric markers that end in `.` or `)`, such as `1.` or `1)`. It checks indented continuation lines up to the final meaningful line. It does not parse list syntax inside blockquotes, lazy continuation, or full nested-list semantics. A standalone line with four or more leading spaces is not treated as a list marker. Within an active list item, indentation at the computed content column is treated as continuation text. Fence detection follows the linter's existing simple rule: a stripped line beginning with three backticks or three tildes toggles the fence state.
-
-The intentionally invalid examples/linter-edge-cases.md file demonstrates incomplete Markdown list items. Run python scripts/ste-lint.py examples/linter-edge-cases.md to confirm that the linter reports the two expected findings. The file is a test fixture and should not be used as compliant STE prose.
-
-It does **not** reproduce ASD's official ~900-word approved dictionary. The standard is free to obtain but not free to redistribute: Issue 9 permits reproduction only with ASD's written authority, or by eight listed categories of organisation that this project does not belong to. This skill applies the underlying *principle* (plainest available word, used the same way every time) rather than checking against a fixed word list. For certified STE-compliant documentation, use the real standard.
-
-Full rule summary and citations: [`references/writing-rules.md`](references/writing-rules.md).
-
-## Installation
-
-### Quick Install (npx skills)
-
-The fastest way to install this skill is the [skills CLI](https://skills.sh/) — no clone, no path setup. Run it from your project root:
+Run development commands in `skills/asd-ste100/`:
 
 ```bash
-npx skills add danyuchn/asd-ste100-skill
+cd skills/asd-ste100
+uv sync --frozen --python 3.12 --extra model --extra import --extra dev
+uv run --no-sync pytest
+uv run --no-sync pytest tests/test_evaluation.py -s
 ```
 
-This pulls the skill from the GitHub repo and installs it for the current project. The CLI sends anonymous install telemetry (skill name and timestamp, no personal or device information) to help rank skills on the skills.sh leaderboard. Set `DISABLE_TELEMETRY=1` to opt out.
+Default tests use independently authored **synthetic data**, never a miniature official dictionary or proof of lexical conformity. Tests cover each rule's review path, specific detectors, exceptions, counts, source positions, CLI failure states, and stale reviews. The small NLP evaluation measures detection tasks only, not overall compliance.
 
-Update later with `npx skills update`.
+A separate [live skill behavior evaluation](skills/asd-ste100/evaluations/README.md) ran an agent
+following [`SKILL.md`](skills/asd-ste100/SKILL.md) on ten original cases: 10/10 bounded assertions passed,
+with 17 actual checker invocations correctly blocked by the dictionary, which was absent at that time.
+This measures structural/fidelity and blocker behavior, not lexical conformity.
+The corpus and recording scorer are reusable; actual session evidence stays
+outside tracked files.
 
-### Clone
+Full-PDF extraction has its own `pytest -m extracted` suite, separate from
+synthetic tests and the manually approved official-data gate. It tests every
+field draft, source trace, headword/form lookup, and CSV review row against
+private artifacts, without requiring or fabricating manual validation. See the
+dictionary reference for the four required artifact paths.
+
+### Complexity and mutation testing
+
+The repository includes `.agents/skills/python-crap` and `python-mutmut` for
+quality analysis. They are marked internal, so `npx skills add` does not offer them. Install the optional tooling with the existing locked workflow:
 
 ```bash
-git clone https://github.com/danyuchn/asd-ste100-skill ~/.claude/skills/asd-ste100
+uv sync --frozen --python 3.12 --extra model --extra import --extra dev --extra quality
+uv run --no-sync pytest --cov=ste100 --cov=scripts --cov-branch \
+  --crap --crap-threshold=10 --crap-top-n=200
+uv run --no-sync mutmut run --max-children 2
+uv run --no-sync mutmut results
+uv run --no-sync mutmut show 'fully.qualified.mutant_name'
 ```
 
-This clones the repo into `~/.claude/skills/`, making the skill available in every Claude Code project. Best for contributors and anyone who wants a live checkout that updates with `git pull`.
+CRAP is reported per function across the production package and scripts;
+the target is **strictly below 10**, not an average. The plugin reports risks
+but does not itself turn a high score into a test failure. Mutation scope
+includes `src/ste100/` and `scripts/`, with no covered-line or string exclusions.
+Default synthetic tests are used; private-source comparison and official data
+approval remain distinct gates. Dynamic script imports use their actual
+module names so mutmut can associate their tests.
 
-## Usage
+Mutation state stays in ignored `skills/asd-ste100/mutants/`; retain it for incremental reruns.
+Mutmut removes passing tests' temporary files and retains failed-test evidence
+with pytest's cleanup locks intact. If `/tmp` is memory-backed or constrained,
+set `TMPDIR` to a dedicated disk-backed directory before running mutation tests.
+Storage failures can produce false kills; revalidate affected results after
+resolving them.
+Dependency changes trigger reruns of affected verdicts. A mutation score claim
+must specify its denominator; untested, suspicious and timed-out mutants are
+not killed mutants. Incomplete runs cannot establish the **above 90%** target.
+The additional target is **fewer than 100 raw surviving mutants** across the
+same full scope. Equivalent mutants remain counted; do not exclude them to meet
+the target. Report terminal counts and recheck the unmutated suite after the run.
 
-Trigger with a request to simplify or clarify English text:
+Full dictionary acceptance is a separate, mandatory gate for the bundled data:
 
+```bash
+STE100_DICTIONARY=data/issue9/dictionary.json uv run --no-sync pytest -m official
+uv run --no-sync ste100 dictionary validate --for-distribution --json
 ```
-Disambiguate this tool description
-Rewrite this error message so an agent can't misparse it
-Apply ASD-STE100 to this instruction
-```
 
-Or paste text and ask Claude to "disambiguate this" / "apply STE100 to this" / "reduce ambiguity in this output."
+The official test **fails** when data is missing or unverified; it is not silently skipped. The distribution check rejects local-only data and requires the manifest's authorized-distribution attestation. CI runs both on every push and pull request.
 
-You get the rewritten text back and nothing else. To see which rules were applied, add "show the diff" or "explain the changes" to the request.
+## Sources and license
 
-## Scope
+Authoritative source: ASD-STE100 Issue 9, January 2025, available through [ASD](https://www.asd-ste100.org/STE_downloads.html). This repository's rule descriptions are independently authored.
 
-Built for: agent-to-agent messages, tool/function descriptions, error messages, system prompts, inter-agent instructions — any English text a machine or non-native reader has to parse without a human to ask.
+Skill structure follows the [Agent Skills specification](https://agentskills.io/specification) and [authoring guidance](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices). Grammar analysis uses [spaCy](https://spacy.io/usage/linguistic-features); its predictions are not authoritative judgments.
 
-Not built for: creative writing, marketing copy, or anything where voice and nuance are the point — STE is deliberately flat and literal by design.
-
-One limit worth stating up front: this fixes the form of a text, not its substance. A paragraph with nothing to say comes out short, clean, and still empty.
-
-## Sources
-
-- [ASD-STE100 official site](https://www.asd-ste100.org/)
-- [ASD-STE100 — About STE](https://www.asd-ste100.org/about_STE.html)
-- [ASD Europe — Simplified Technical English](https://www.asd-europe.org/standards-specifications/simplified-technical-english/)
-- [Simplified Technical English — Wikipedia](https://en.wikipedia.org/wiki/Simplified_Technical_English)
-- [TechScribe — ASD-STE100 Simplified Technical English](https://www.techscribe.co.uk/techw/asd-simplified-technical-english.htm)
-
-## License
-
-MIT — see [LICENSE](LICENSE).
+Project code and original prose: MIT, see [LICENSE](LICENSE). Any separately authorized ASD material retains its own terms and notices.
