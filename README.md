@@ -38,24 +38,37 @@ Run the setup commands above in the **installed plugin's**
 requires Python 3, Git, and `uv` on PATH. It does not install dependencies or
 download the model during a check.
 
-Hooks are opt-in per workspace. Create `.ste100.json` at the Git repository
-root, listing exact workspace-relative file paths and their text types:
+Hooks are opt-in per workspace. In either Claude Code or VS Code chat, invoke
+`/asd-ste100:asd-ste100-configure` and provide the paths and text type, for
+example: `check docs/**/*.md as descriptive text`. Use the same command to
+change or remove entries later. The skill edits the shared `.ste100.json` at
+the Git repository root, which you can also edit directly:
 
 ```json
 {
   "files": [
     {
-      "path": "docs/procedure.md",
-      "text_type": "procedural",
-      "review": "docs/procedure-review.json"
+      "glob": "docs/**/*.md",
+      "text_type": "descriptive"
     }
   ]
 }
 ```
 
-Each entry requires `path` and `text_type` (`procedural`, `descriptive`, or
-`mixed`). Optional `review`, `original`, `config`, and `glossary` paths map to
-the corresponding `ste100 check` options and must also be inside the workspace.
+Each entry requires exactly one of `path` or `glob`, and a `text_type`
+(`procedural`, `descriptive`, or `mixed`). Globs use Python `pathlib` syntax:
+`*` matches within a directory, and `**` matches zero or more directories.
+Globs include hidden files, do not recursively follow directory symlinks, and
+must match at least one file. Overlapping entries are errors. Matches resolving
+outside the workspace are rejected.
+
+Optional `review`, `original`, `config`, and `glossary` paths map to the
+corresponding `ste100 check` options and must also be inside the workspace. In
+glob entries, `{path}` expands to each matched workspace-relative path,
+including its extension: `"review": "reviews/{path}.json"` maps
+`docs/guides/a.md` to
+`reviews/docs/guides/a.md.json`. Options without `{path}` use the same path
+for every match. Exact-path entries retain literal option paths.
 Mixed text requires a section configuration. A review is bound to the exact
 document and inputs; changes require a new review. Missing files, invalid
 configuration, violations, prerequisites, and incomplete reviews all fail the

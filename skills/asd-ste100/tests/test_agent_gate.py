@@ -69,6 +69,87 @@ def test_passing_document_does_not_block(gate, tmp_path, monkeypatch):
     assert gate.check_workspace(tmp_path, require_config=True) == []
 
 
+def test_glob_expands_nested_files_and_per_file_options(gate, tmp_path, monkeypatch):
+    (tmp_path / "docs" / "nested").mkdir(parents=True)
+    (tmp_path / "docs" / "a.md").write_text("a")
+    (tmp_path / "docs" / "nested" / "b.md").write_text("b")
+    (tmp_path / "docs" / "ignored.txt").write_text("ignored")
+    (tmp_path / "reviews" / "docs" / "nested").mkdir(parents=True)
+    (tmp_path / "reviews" / "docs" / "a.md.json").write_text("{}")
+    (tmp_path / "reviews" / "docs" / "nested" / "b.md.json").write_text("{}")
+    configure(
+        tmp_path,
+        [
+            {
+                "glob": "docs/**/*.md",
+                "text_type": "descriptive",
+                "review": "reviews/{path}.json",
+            }
+        ],
+    )
+    calls = []
+
+    def run(args, **kwargs):
+        calls.append(args)
+        return subprocess.CompletedProcess(args, 0, "{}", "")
+
+    monkeypatch.setattr(gate.subprocess, "run", run)
+    assert gate.check_workspace(tmp_path, require_config=True) == []
+    assert len(calls) == 2
+    for call, name in zip(calls, ["docs/a.md", "docs/nested/b.md"]):
+        assert call[call.index("check") + 1] == str(tmp_path / name)
+        assert call[call.index("--review") + 1] == str(
+            tmp_path / "reviews" / f"{name}.json"
+        )
+
+
+@pytest.mark.parametrize(
+    "files,error",
+    [
+        ([{"glob": "missing/**/*.md", "text_type": "descriptive"}], "matched no files"),
+        ([{"glob": "../*.md", "text_type": "descriptive"}], "relative"),
+        ([{"glob": "/tmp/*.md", "text_type": "descriptive"}], "relative"),
+        ([{"glob": "a/**bad/*.md", "text_type": "descriptive"}], "Invalid glob"),
+        (
+            [{"glob": "*.md", "path": "one.md", "text_type": "descriptive"}],
+            "exactly one",
+        ),
+        (
+            [
+                {"path": "one.md", "text_type": "descriptive"},
+                {"glob": "*.md", "text_type": "descriptive"},
+            ],
+            "Duplicate",
+        ),
+        (
+            [
+                {
+                    "glob": "*.md",
+                    "text_type": "descriptive",
+                    "review": "reviews/{path}.json",
+                }
+            ],
+            "review is not a file",
+        ),
+    ],
+)
+def test_glob_configuration_errors_block(gate, tmp_path, files, error):
+    (tmp_path / "one.md").write_text("one")
+    configure(tmp_path, files)
+    with pytest.raises(gate.GateError, match=error):
+        gate.check_workspace(tmp_path, require_config=True)
+
+
+def test_glob_rejects_file_symlink_outside_workspace(gate, tmp_path):
+    root = tmp_path / "project"
+    root.mkdir()
+    (tmp_path / "outside.md").write_text("outside")
+    (root / "link.md").symlink_to(tmp_path / "outside.md")
+    configure(root, [{"glob": "*.md", "text_type": "descriptive"}])
+    with pytest.raises(gate.GateError, match="inside the workspace"):
+        gate.check_workspace(root, require_config=True)
+
+
 @pytest.mark.parametrize(
     "files, error",
     [
@@ -123,7 +204,7 @@ def test_ci_returns_failure_for_missing_configuration(gate, tmp_path, capsys):
 
 def test_real_hook_and_ci_reject_unreviewed_document(gate, tmp_path):
     (tmp_path / "procedure.md").write_text("Open the door.\n")
-    configure(tmp_path, [{"path": "procedure.md", "text_type": "procedural"}])
+    configure(tmp_path, [{"glob": "*.md", "text_type": "procedural"}])
     script = str(Path(gate.__file__).resolve())
     hook = subprocess.run(
         [sys.executable, script, "--hook"],

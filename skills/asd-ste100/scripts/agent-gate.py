@@ -40,6 +40,38 @@ def workspace_path(root, value, label):
     return path
 
 
+def document_paths(root, entry):
+    if ("path" in entry) == ("glob" in entry):
+        raise GateError("Each file must specify exactly one of path or glob.")
+    if "path" in entry:
+        return [(entry["path"], workspace_path(root, entry["path"], "path"))]
+
+    pattern = entry["glob"]
+    if (
+        not isinstance(pattern, str)
+        or not pattern.strip()
+        or Path(pattern).is_absolute()
+        or ".." in Path(pattern).parts
+    ):
+        raise GateError(
+            "glob must be a nonempty workspace-relative pattern without '..'."
+        )
+    try:
+        matches = sorted(set(root.glob(pattern)))
+    except ValueError as exc:
+        raise GateError(f"Invalid glob {pattern!r}: {exc}") from exc
+    files = []
+    for match in matches:
+        resolved = match.resolve()
+        if not resolved.is_relative_to(root):
+            raise GateError(f"glob match must be inside the workspace: {match}")
+        if match.is_file():
+            files.append((match.relative_to(root).as_posix(), resolved))
+    if not files:
+        raise GateError(f"glob matched no files: {pattern}")
+    return files
+
+
 def check_workspace(root, *, require_config):
     root = root.resolve()
     config_path = root / CONFIG_NAME
@@ -62,26 +94,30 @@ def check_workspace(root, *, require_config):
     for entry in files:
         if not isinstance(entry, dict) or set(entry) - {
             "path",
+            "glob",
             "text_type",
             *PATH_OPTIONS,
         }:
             raise GateError(
-                "Each file must contain only path, text_type, and supported options."
+                "Each file must contain only path or glob, text_type, and supported options."
             )
-        path = workspace_path(root, entry.get("path"), "path")
-        if path in seen:
-            raise GateError(f"Duplicate document: {entry['path']}")
-        seen.add(path)
         text_type = entry.get("text_type")
         if text_type not in ("procedural", "descriptive", "mixed"):
-            raise GateError(f"{entry['path']}: invalid text_type.")
-        args = ["check", str(path), "--text-type", text_type, "--json"]
-        for option in PATH_OPTIONS:
-            if option in entry:
-                args.extend(
-                    [f"--{option}", str(workspace_path(root, entry[option], option))]
-                )
-        checks.append((entry["path"], args))
+            raise GateError("Each file needs a valid text_type.")
+        for name, path in document_paths(root, entry):
+            if path in seen:
+                raise GateError(f"Duplicate document: {name}")
+            seen.add(path)
+            args = ["check", str(path), "--text-type", text_type, "--json"]
+            for option in PATH_OPTIONS:
+                if option in entry:
+                    value = entry[option]
+                    if "glob" in entry and isinstance(value, str):
+                        value = value.replace("{path}", name)
+                    args.extend(
+                        [f"--{option}", str(workspace_path(root, value, option))]
+                    )
+            checks.append((name, args))
 
     failures = []
     for name, args in checks:
