@@ -26,14 +26,20 @@ Do not load the full dictionary into context. Query relevant entries, including 
 
 ## Setup
 
-Resolve this skill's directory before running commands. Run setup there, not in an unrelated repository:
+Resolve this skill's directory before running commands. For a plugin
+installation, ask the user to run `/asd-ste100:asd-ste100-install` if setup
+is missing or `doctor` fails. The install skill is user-invoked; do not
+silently install or download a model during a check.
+
+For a standalone skill installation, run setup in this skill's directory, not
+in an unrelated repository:
 
 ```bash
 uv sync --frozen --python 3.12 --extra model
 uv run --no-sync ste100 doctor --json
 ```
 
-Setup downloads dependencies and the model. Subsequent analysis is local and offline. Do not silently install or download a model during a check.
+Setup downloads dependencies and the model. Subsequent analysis is local and offline.
 
 The Issue 9 dictionary is bundled at `data/issue9/` with ASD's written redistribution permission and is used by default. The bundled entries were bulk-accepted from the automated extraction on maintainer instruction. They were not compared entry by entry against the PDF. Report defects as GitHub issues. Do not fabricate entries, claim that synthetic fixtures are official, or publish restricted material. If `doctor` fails, report the missing prerequisite. Structural analysis can still provide partial findings, but cannot complete a strict check.
 
