@@ -58,6 +58,10 @@ the Git repository root, which you can also edit directly:
 }
 ```
 
+When you invoke the main `asd-ste100` skill without text or file paths, it
+asks whether to check the configured files or other input. Selecting the
+configuration runs the same checks as CI; it does not rewrite files.
+
 Each entry requires exactly one of `path` or `glob`, and a `text_type`
 (`procedural`, `descriptive`, or `mixed`). Globs use Python `pathlib` syntax:
 `*` matches within a directory, and `**` matches zero or more directories.
