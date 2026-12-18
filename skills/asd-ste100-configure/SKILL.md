@@ -24,7 +24,8 @@ and the CI action.
    the workspace without overlapping another entry. Run the sibling
    `asd-ste100/scripts/agent-gate.py --ci --root <workspace>` if the plugin's
    checker is set up. Report configuration errors and any missing
-   prerequisites or contextual reviews. Never create or approve review
+   prerequisites or contextual reviews. If setup is missing, tell the user to
+   invoke `/asd-ste100:asd-ste100-install`. Never create or approve review
    evidence on the user's behalf.
 5. Tell the user which entries changed and that the same configuration is
    used by both agent hooks and CI.

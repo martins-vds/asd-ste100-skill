@@ -33,10 +33,13 @@ In VS Code, enable agent plugins and install the repository from source via
 `asd-ste100` skill and its hook are loaded. VS Code agent plugins and hooks
 are subject to client support, workspace trust, and enterprise policy.
 
-Run the setup commands above in the **installed plugin's**
-`skills/asd-ste100/` directory, on the host where the agent runs. The hook
-requires Python 3, Git, and `uv` on PATH. It does not install dependencies or
-download the model during a check.
+In either host's chat, run `/asd-ste100:asd-ste100-install` to install and
+verify `ste100` in the installed plugin's environment, on the host where the
+agent runs. It is not added to the global PATH. Alternatively, run the setup
+commands above in the **installed plugin's** `skills/asd-ste100/` directory.
+Plugin updates may require repeating setup. The hook requires Python 3, Git,
+and `uv` on PATH. It does not install dependencies or download the model
+during a check.
 
 Hooks are opt-in per workspace. In either Claude Code or VS Code chat, invoke
 `/asd-ste100:asd-ste100-configure` and provide the paths and text type, for
